@@ -84,12 +84,15 @@
             </div>
             
             <div class="hamburger-button">
-
                 <div class="hamburger-menu">
-                    <a href="{{ url_for('add_show') }}">Add Show</a>
-                    <a href="{{ url_for('add_episode') }}">Add Episode</a>
+                    {% if session.get('admin_logged_in') %}
+                        <a href="{{ url_for('add_show') }}">Add Show</a>
+                        <a href="{{ url_for('add_episode') }}">Add Episode</a>
+                        <a href="{{ url_for('logout') }}">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('login') }}">Login</a>
+                    {% endif %}
                 </div>
-
             </div>
         </div>
         <div class="content-panel">

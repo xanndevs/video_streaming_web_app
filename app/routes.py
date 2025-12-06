@@ -1,12 +1,21 @@
-from flask import render_template, request, Flask, flash, redirect, url_for, send_from_directory
+from flask import render_template, request, Flask, flash, redirect, url_for, send_from_directory, session
+from functools import wraps
 from app import app
 import os
 from werkzeug.utils import secure_filename
-from app.models import Show
+from app.models import Admin, Show
 from app.models import Episode
 from app import db
 from datetime import datetime
 import sys
+
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'admin_logged_in' not in session:
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return decorated_function
 
 #app.config['UPLOAD_FOLDER'] = '/uploads'
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
@@ -25,7 +34,28 @@ def index():
 
     return render_template('content/index.html', title='Homepage', autofill_data=shows_dict, content=all_dict, r_show_data=shows)
 
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if 'admin_logged_in' in session:
+        return redirect(url_for('index'))
+    
+    if request.method == 'POST':
+        username = request.form['username']
+        password = request.form['password']
+        
+        admin = Admin.query.filter_by(username = username).first()
+        if admin and admin.check_password(password):
+            session['admin_logged_in'] = True
+            return redirect(url_for('index'))
+        else:
+            flash('Invalid username or password', 'danger')
+            
+    return render_template('login.html', title='Login')
 
+@app.route('/logout')
+def logout():
+    session.pop('admin_logged_in', None)
+    return redirect(url_for('index'))
 
 @app.route("/show/", methods=["GET", "POST"])
 @app.route("/show/<show_id>", methods=["GET", "POST"])
@@ -61,6 +91,7 @@ def episode_page(episode_id):
 
 
 @app.route("/add-show", methods=["GET", "POST"])
+@login_required
 def add_show():
     page_info = ""
     if request.method == 'POST':
@@ -96,6 +127,7 @@ def add_show():
 
 
 @app.route("/add-episode", methods=["GET", "POST"])
+@login_required
 def add_episode():
     page_info = ""
     ##Autofill data
@@ -131,6 +163,7 @@ def add_episode():
 
 
 @app.route("/delete-show/<show_id>", methods=["GET", "POST"])
+@login_required
 def delete_show(show_id):
     
     show_querry = db.session.query(Show).filter(Show.id == show_id)
@@ -155,6 +188,7 @@ def delete_show(show_id):
 
 
 @app.route("/delete-episode/<episode_id>", methods=["GET", "POST"])
+@login_required
 def delete_episode(episode_id):
     
     episode_querry = db.session.query(Episode).filter(Episode.id == episode_id)
